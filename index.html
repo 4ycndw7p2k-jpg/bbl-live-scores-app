@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-AU"><head><meta charset="utf-8">
 <title>BBL</title>
-<meta name="claude:search" content="Unofficial Big Bash League cricket scores app. Shows the match score with animated sixes, fours and wickets, the bat flip result, venue weather, batting and bowling scorecards by innings, the ladder with team squads, and the leading run-scorers and wicket-takers. Bold team-coloured scoreboard with bottom tabs.">
+<meta name="claude:search" content="Unofficial Big Bash League cricket scores app. Shows the match score with animated sixes, fours and wickets, the bat flip result, venue weather, batting and bowling scorecards by innings, season fixtures and results by team, the ladder with team squads, and the leading run-scorers and wicket-takers. Bold team-coloured scoreboard with bottom tabs.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BBL"><meta name="theme-color" content="#1b1720">
@@ -80,6 +80,9 @@ td b{font-weight:600}td small{display:block;font-size:14px;color:var(--dim);line
 .fx .pair{display:flex;--s:34px}.fx .pair .logo+.logo{margin-left:-9px}
 .fx b{font-weight:600;display:block;line-height:1.25}.fx small{font-size:14px;color:var(--dim)}
 .more{min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.fxl{grid-template-columns:auto 1fr auto}.fxl small{display:block;line-height:1.35}.ftime{font:700 20px/1.2 var(--big);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fday{font-size:24px;margin:28px 0 2px}
+.pickt{display:flex;align-items:center;gap:12px;margin-top:12px;font-weight:600}.pickt select{flex:1;min-height:46px;font:inherit;font-weight:500;color:var(--ink);background:var(--bg);border:1px solid var(--dim);border-radius:12px;padding:0 12px}
 /* ladder */
 .ladder td{vertical-align:middle;padding-block:7px}.ladder button{display:flex;align-items:center;gap:11px;min-height:48px;width:100%;font-weight:600;line-height:1.15}
 .ladder .pts{font:800 24px/1 var(--big)}.ladder th,.ladder td{padding-left:8px}
@@ -110,8 +113,9 @@ nav svg{width:26px;height:26px}nav [aria-current=page]{color:var(--ink)}nav [ari
     <div id="hero"><div class="w"><p style="min-height:300px">Loading scores</p></div></div>
     <div id="fx" aria-hidden="true"></div>
   </div>
-  <div class="w cols"><section id="card"></section><section id="fixtures"></section></div>
+  <div class="w cols"><section id="card"></section><section id="next"></section></div>
 </div>
+<div id="fixtures" hidden></div>
 <div id="ladder" hidden></div>
 <div id="cap" hidden></div>
 </main>
@@ -120,6 +124,7 @@ nav svg{width:26px;height:26px}nav [aria-current=page]{color:var(--ink)}nav [ari
 <dialog id="sheet" aria-label="Squad"></dialog>
 <nav aria-label="Main">
 <button data-tab="scores"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13" cy="13" r="9"/><path d="M9 5.2c3 5 3 10.600 0 15.600M17 5.200c-3 5-3 10.600 0 15.600"/></svg>Scores</button>
+<button data-tab="fixtures"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="18" height="16" rx="3"/><path d="M4 11h18M9 3v5M17 3v5"/></svg>Fixtures</button>
 <button data-tab="ladder"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M5 6h16M5 13h11M5 20h6"/></svg>Ladder</button>
 <button data-tab="cap"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c0-7 4-10.500 8.500-10.500S20 10 20 15.500c2 .5 3.500 1.500 4 3-6-1.500-13-1.500-20-1.500z"/></svg>Yellow cap</button>
 </nav>
@@ -144,8 +149,8 @@ const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/&amp;/g,'&').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-const store={get(k){try{return JSON.parse(localStorage['bbl2:'+k])}catch{return null}},set(k,v){try{localStorage['bbl2:'+k]=JSON.stringify(v)}catch{}}};
-const S={fixtures:{},matches:{},balls:{},wx:{},ladder:null,sel:null,picked:false,team:null,inn:null,tab:'scores',capBy:'runs',allUp:false,allDone:false,season:false,failed:false};
+const store={get(k){try{return JSON.parse(localStorage['bbl3:'+k])}catch{return null}},set(k,v){try{localStorage['bbl3:'+k]=JSON.stringify(v)}catch{}}};
+const S={fixtures:{},matches:{},balls:{},wx:{},ladder:null,sel:null,picked:false,team:null,inn:null,tab:'scores',capBy:'runs',fxShow:'pre',fxTeam:'',season:false,failed:false};
 let playing=false;
 
 /* ---------- feed ---------- */
@@ -156,7 +161,8 @@ const ovs=b=>Math.floor(b/6)+'.'+b%6;
 const toBalls=o=>Math.floor(+o||0)*6+Math.round((+o||0)%1*10);
 
 const plain=s=>(s||'').replace(/\b1 wkts?\b/,'1 wicket').replace(/\bwkts\b/,'wickets').replace(/\((\d+)b rem\)/,(_,n)=>`with ${n} ball${n==='1'?'':'s'} left`);
-function readFixture(e){const c=e.competitions[0];return{id:e.id,date:e.date,state:c.status.type.state,sum:plain(c.status.summary),
+function readFixture(e){const c=e.competitions[0];const gmt=/T00:00Z$/.test(e.date)&&/(\d\d:\d\d) GMT/.exec(c.status.summary||''); // finals carry their real start only in the text
+ return{id:e.id,date:gmt?e.date.replace('00:00Z',gmt[1]+'Z'):e.date,state:c.status.type.state,sum:plain(c.status.summary),
  no:e.description?.split(',')[0]||'',venue:c.venue?.fullName||'',city:c.venue?.address?.city||'',
  teams:[...c.competitors].sort((a,b)=>a.order-b.order).map(x=>({id:x.team.id,name:tname(x.team),score:String(x.score||'').replace(/ .*/,''),win:String(x.winner)==='true'}))}}
 async function loadDay(d){const j=await get(API+'scoreboard'+(d?'?dates='+d:''));for(const e of j.events||[]){const f=readFixture(e);S.fixtures[f.id]=f}return j}
@@ -289,9 +295,15 @@ function cardHTML(f){
  return h}
 
 const row=(f)=>`<button class="fx" data-match="${esc(f.id)}"><span class="pair">${f.teams.map(t=>logo(t.id)).join('')}</span><span><b>${f.teams.map(t=>esc(short(t.name))).join(' v ')}</b><small>${f.state==='pre'?`${day(f.date)}, ${clock(f.date)}`:f.state==='in'?(SNAP?'In progress when saved':'Live now'):esc(f.sum)+', '+day(f.date,{day:'numeric',month:'short'})}</small></span></button>`;
-function fixturesHTML(f){const o=list().filter(x=>x.id!==f?.id),live=o.filter(x=>x.state==='in'),up=o.filter(x=>x.state==='pre'&&new Date(x.date)>Date.now()-864e5),done=o.filter(x=>x.state==='post').reverse();
- const blk=(t,l,all,k)=>l.length?`<h2 style="margin:0 0 6px">${t}</h2>${l.slice(0,all?99:4).map(row).join('')}${l.length>4&&!all?`<button class="more" data-all="${k}">Show all ${l.length}</button>`:''}<div style="height:26px"></div>`:'';
- return blk('Also live',live,1)+blk('Coming up',up,S.allUp,'allUp')+blk('Results',done,S.allDone,'allDone')}
+function nextHTML(f){const o=list().filter(x=>x.id!==f?.id),live=o.filter(x=>x.state==='in'),up=o.filter(x=>x.state==='pre'&&new Date(x.date)>Date.now()-864e5),done=o.filter(x=>x.state==='post').reverse();
+ const blk=(t,l,k)=>l.length?`<h2 style="margin:0 0 6px">${t}</h2>${l.slice(0,4).map(row).join('')}${l.length>4?`<button class="more" data-all="${k}">Show all ${l.length}</button>`:''}<div style="height:26px"></div>`:'';
+ return blk('Also live',live)+blk('Coming up',up,'pre')+blk('Results',done,'post')}
+function fixturesHTML(){const past=S.fxShow==='post',seg=`<div class="seg" role="group" aria-label="Show">${[['pre','Upcoming'],['post','Results']].map(([k,t])=>`<button id="f${k}" data-show="${k}" aria-pressed="${S.fxShow===k}">${t}</button>`).join('')}</div>`;
+ const l=list().filter(f=>(past?f.state==='post':f.state==='in'||(f.state==='pre'&&new Date(f.date)>Date.now()-864e5))&&(!S.fxTeam||f.teams.some(t=>t.id===S.fxTeam)));if(past)l.reverse();
+ const teams=Object.entries(TEAMS).map(([id,t])=>`<option value="${id}"${id===S.fxTeam?' selected':''}>${t[0]}</option>`).join('');let last='';
+ return`<div class="w pagehead"><h1>Fixtures</h1><p class="dim" style="margin:6px 0 0">Times are in your time zone. Tap a match to open it.</p>${seg}<label class="pickt">Team<select id="fxteam"><option value="">All teams</option>${teams}</select></label>${l.map(f=>{const d=day(f.date,{weekday:'long',day:'numeric',month:'long'}),h=d!==last?`<h2 class="fday">${d}</h2>`:'';last=d;return h+fxRow(f)}).join('')||`<p class="note">${S.loading?'Loading the season':S.failed?'Fixtures could not load.':past?'No results yet.':'No matches left to play.'}</p>`}</div>`}
+const fxRow=f=>{const tba=f.teams.every(t=>!TEAMS[t.id]),no=f.no.replace(/ \(.*/,''),pre=f.state==='pre';
+ return`<button class="fx fxl" data-match="${esc(f.id)}"><span class="pair">${f.teams.map(t=>logo(t.id)).join('')}</span><span><b>${tba?esc(no||'Final series')+': teams to be decided':f.teams.map(t=>esc(short(t.name))).join(' v ')}</b><small>${pre?'':(f.state==='in'?(SNAP?'In progress when saved':'Live now'):esc(f.sum))+'<br>'}${[tba?'':no,f.venue||'Venue to be decided'].filter(Boolean).map(esc).join(', ')}</small></span><span class="ftime">${pre?clock(f.date):f.state==='in'?'<i class="livedot"></i>':f.teams.map(t=>esc(t.score||'-')).join('<br>')}</span></button>`};
 
 function ladderHTML(){return`<div class="w pagehead"><h1>Ladder</h1><p class="dim" style="margin:6px 0 14px">Tap a team to see its squad.</p>${S.ladder?`<table class="ladder"><tr><th>Team<th>P<th>W<th>L<th><abbr title="No result or tied" style="text-decoration:none">NR</abbr><th>NRR<th>Pts</tr>${S.ladder.map(t=>`<tr><td><button data-squad="${esc(t.id)}">${logo(t.id)}<span>${esc(t.name)}</span></button><td>${esc(t.p)}<td>${esc(t.w)}<td>${esc(t.l)}<td>${t.nr}<td>${t.nrr>0?'+':''}${t.nrr.toFixed(2)}<td class="pts">${esc(t.pts)}</tr>`).join('')}</table><p class="note">NR counts no results and ties. NRR is net run rate.</p>`:`<p class="note">${S.failed?'The ladder could not load.':'Loading the ladder'}</p>`}</div>`}
 
@@ -319,8 +331,8 @@ function render(){
  const f=current();
  if(f&&!S.hold){const[c,h]=heroHTML(f);$('.stage').style.setProperty('--team',c);put($('#hero'),`<div class="w">${h}</div>`)}
  else if(!f&&S.failed)put($('#hero'),'<div class="w"><div class="won">Scores aren’t loading</div><p class="facts">Check your connection. The app keeps trying.</p></div>');
- if(f){const a=document.activeElement?.id;put($('#card'),cardHTML(f));put($('#fixtures'),fixturesHTML(f));put($('#ladder'),ladderHTML());put($('#cap'),capHTML());if(a&&document.activeElement===document.body)document.getElementById(a)?.focus({preventScroll:true})}
- for(const t of['scores','ladder','cap']){$('#'+t).hidden=t!==S.tab;$(`[data-tab=${t}]`)[t===S.tab?'setAttribute':'removeAttribute']('aria-current','page')}
+ if(f){const a=document.activeElement?.id;put($('#card'),cardHTML(f));put($('#next'),nextHTML(f));if(a!=='fxteam')put($('#fixtures'),fixturesHTML());put($('#ladder'),ladderHTML());put($('#cap'),capHTML());if(a&&document.activeElement===document.body)document.getElementById(a)?.focus({preventScroll:true})}
+ for(const t of['scores','fixtures','ladder','cap']){$('#'+t).hidden=t!==S.tab;$(`[data-tab=${t}]`)[t===S.tab?'setAttribute':'removeAttribute']('aria-current','page')}
  const m=$('#msg'),t=SNAP?`Preview: scores saved ${day(SNAP.at)}, ${clock(SNAP.at)}. Not live.`:S.failed&&f?'Can’t reach the score feed. Showing the last scores, still trying.':'';
  m.hidden=!t;m.firstElementChild.textContent=t}
 
@@ -383,14 +395,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.da
  if(d.tab){location.hash=d.tab}
  else if(d.team){S.team=d.team;render()}
  else if(d.inn){S.inn=+d.inn;render()}
- else if(d.match)pick(d.match,true)
+ else if(d.match){pick(d.match,true);if(S.tab!=='scores')location.hash='scores'}
+ else if(d.show){S.fxShow=d.show;render()}
  else if('live'in d)pick(null,false)
  else if('replay'in d)replay()
- else if(d.all){S[d.all]=true;render()}
+ else if(d.all){S.fxShow=d.all;S.fxTeam='';location.hash='fixtures'}
  else if(d.squad)squad(d.squad)
  else if(d.cap){S.capBy=d.cap;render()}
  else if('close'in d)$('#sheet').close()});
-function route(){const h=location.hash.slice(1);S.tab=['ladder','cap'].includes(h)?h:'scores';render();scrollTo(0,0)}
+document.addEventListener('change',e=>{if(e.target.id==='fxteam'){S.fxTeam=e.target.value;e.target.blur();render()}});
+function route(){const h=location.hash.slice(1);S.tab=['fixtures','ladder','cap'].includes(h)?h:'scores';render();scrollTo(0,0)}
 addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!SNAP)tick()});addEventListener('online',()=>SNAP||tick());
 if(SNAP)Object.assign(S,SNAP.data,{season:true});else S.ladder=store.get('ladder');
 route();if(!SNAP)tick();
