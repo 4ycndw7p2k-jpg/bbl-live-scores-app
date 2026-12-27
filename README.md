@@ -1,6 +1,6 @@
 # BBL live scores app
 
-An unofficial fan app for the BBL and WBBL. Pick a league on the opening page, then get live scores with animated sixes, fours and wickets, the bat flip, venue weather, scorecards, fixtures and results, team news, the ladder with squads, and the leading run-scorers and wicket-takers.
+An unofficial fan app for the BBL and WBBL. Pick a league on the opening page, then get live scores with animated sixes, fours and wickets, the bat flip, venue weather with a match rain forecast, scorecards, fixtures and results, team news, the ladder with squads, and the leading run-scorers and wicket-takers.
 
 It is one static page, `index.html`, with no build step and no keys.
 

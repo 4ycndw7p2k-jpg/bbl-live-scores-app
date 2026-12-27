@@ -38,6 +38,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .top b{display:block;font-weight:600}.top span{font-size:15px}
 .wx{display:flex;align-items:center;gap:8px;text-align:right;flex:none;max-width:46%}
 .wx svg{width:42px;height:42px;flex:none}.wx strong{font:700 30px/1 var(--big);display:block}.wx small{font-size:13px;display:block;line-height:1.2}
+.wx>span{display:block}.wx .rn{font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-top:3px}button.wx{min-height:48px}
+.wxs{background:#1d5688;color:#fff;min-height:100%}.wxs th,.wxs td{border-color:#ffffff40;vertical-align:middle;color:#fff}.wxs td small{color:#fff}.wxs td{white-space:nowrap}.wxs .ic{text-align:left;white-space:normal}.wxs .ic svg{width:34px;height:34px;display:block}.rainh{font:800 clamp(34px,9vw,46px)/1 var(--big);margin-top:16px}.wxs table{margin-top:14px}
+.rbar{height:6px;border-radius:3px;background:#ffffff33;margin-top:5px;min-width:52px}.rbar i{display:block;height:100%;border-radius:3px;background:#a9dcff}
 .side{display:flex;align-items:center;gap:12px;margin-top:20px;font:700 24px/1.05 var(--big)}
 .logo{flex:none;width:var(--s,44px);height:var(--s,44px);border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1px #0002}
 .stage .logo{box-shadow:0 0 0 2px #ffffffb0}.opp .num{white-space:nowrap;flex:none}.logo img{width:88%;height:88%;object-fit:contain}
@@ -258,12 +261,13 @@ async function loadSeason(cal){ // every fixture, then every finished scorecard 
 /* ---------- weather ---------- */
 async function loadWeather(f){
  const g=GROUNDS.find(g=>g[0].test(f.venue+', '+f.city)),w=S.wx[f.id];if(!g||w?.at>Date.now()-6e5)return;
- const start=new Date(f.date);if(start-Date.now()>15*864e5){S.wx[f.id]={at:Date.now(),far:true};return}
+ const start=new Date(f.date);if(start-Date.now()>14*864e5){S.wx[f.id]={at:Date.now(),far:true};return}
  S.wx[f.id]={...w,at:Date.now()};
- try{const v='temperature_2m,weather_code,is_day',d=f.date.slice(0,10),
-  j=await get(`https://api.open-meteo.com/v1/forecast?latitude=${g[1]}&longitude=${g[2]}&current=${v}&hourly=${v}&timezone=GMT&start_date=${d}&end_date=${d}`);
-  const h=start.getUTCHours(),now=f.state==='in',q=now?j.current:{temperature_2m:j.hourly.temperature_2m[h],weather_code:j.hourly.weather_code[h],is_day:j.hourly.is_day[h]};
-  if(q.temperature_2m!=null)S.wx[f.id]={at:Date.now(),t:Math.round(q.temperature_2m),code:q.weather_code,day:q.is_day,when:now?'now':'at the start'};render()
+ try{const v='temperature_2m,weather_code,is_day',d=f.date.slice(0,10),d2=new Date(+start+864e5).toISOString().slice(0,10),
+  j=await get(`https://api.open-meteo.com/v1/forecast?latitude=${g[1]}&longitude=${g[2]}&current=${v}&hourly=${v},precipitation_probability,precipitation,wind_speed_10m&timezone=GMT&start_date=${d}&end_date=${d2}`);
+  const H=j.hourly,h=start.getUTCHours(),now=f.state==='in',q=now?j.current:{temperature_2m:j.hourly.temperature_2m[h],weather_code:j.hourly.weather_code[h],is_day:j.hourly.is_day[h]};
+  if(q.temperature_2m!=null)S.wx[f.id]={at:Date.now(),t:Math.round(q.temperature_2m),code:q.weather_code,day:q.is_day,when:now?'now':'at the start',
+   hrs:[0,1,2,3,4].map(i=>h+i).filter(i=>H.time[i]&&new Date(H.time[i]+'Z')<+start+126e5).map(i=>({at:H.time[i]+'Z',t:Math.round(H.temperature_2m[i]),code:H.weather_code[i],day:H.is_day[i],pop:H.precipitation_probability?.[i]??null,mm:H.precipitation?.[i]??0,wind:Math.round(H.wind_speed_10m?.[i]??0)}))};render()
  }catch{S.wx[f.id]={...w,at:Date.now()-54e4}}}
 function sky(c,day){
  const sun='<circle cx="24" cy="24" r="9" fill="#ffd21f"/><path stroke="#ffd21f" stroke-width="3" stroke-linecap="round" d="M24 5v5M24 38v5M5 24h5M38 24h5M10.500 10.500l3.500 3.500M34 34l3.500 3.500M37.500 10.500L34 14M14 34l-3.500 3.500"/>',
@@ -272,6 +276,20 @@ function sky(c,day){
  const small=`<g transform="translate(16 -4) scale(.68)">${day?sun:moon}</g>`;
  const [n,p]=c===0?[day?'Sunny':'Clear',day?sun:moon]:c<=2?['Partly cloudy',small+cl(3)]:c===3?['Cloudy',cl(-3)]:c<=48?['Foggy',cl(-8)+'<path stroke="#fff" stroke-width="3" stroke-linecap="round" d="M8 36h32M13 43h22"/>']:c<=57?['Drizzle',cl(-8)+drop]:c<=67||(c>=80&&c<=82)?[c>=80?'Showers':'Rain',cl(-8)+drop]:c<=86?['Snow',cl(-8)+'<path stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 9" d="M14 38h24M18 44h16"/>']:['Storms',cl(-8)+'<path d="M26 28l-8 10h6l-3 9 10-12h-6l4-7z" fill="#ffd21f"/>'];
  return{n,svg:`<svg viewBox="0 0 48 48" aria-hidden="true" fill="none">${p}</svg>`}}
+
+/* rain outlook for the hours of the match still to come */
+function rain(f){const w=S.wx[f.id];if(!w?.hrs?.length)return null;
+ if(f.state==='post'){const mm=w.hrs.reduce((a,x)=>a+x.mm,0);return{head:mm>=.2?'There was some rain':'It stayed dry',note:mm>=.2?`About ${mm.toFixed(1)} mm fell around the ground during the match.`:'No rain was recorded around the ground during the match.'}}
+ const l=w.hrs.filter(x=>+new Date(x.at)+36e5>Date.now()&&x.pop!=null);if(!l.length)return null;
+ const top=l.reduce((a,x)=>x.pop>a.pop?x:a),p=top.pop,storm=l.some(x=>x.code>=95);
+ return{p,head:p>=50?'Rain is likely':p>=20?'Some chance of rain':'Rain is unlikely',note:(p?`The chance peaks at ${p}%${l.length>1?`, around ${hour(top.at)}`:''}.`:'No rain is forecast during the match.')+(storm?' Storms are possible.':'')}}
+const hour=d=>new Date(d).toLocaleTimeString('en-AU',{hour:'numeric'});
+function weatherSheet(f){const w=S.wx[f.id],r=rain(f),d=$('#sheet');if(!w?.hrs)return;d.setAttribute('aria-label','Weather');d.style.setProperty('--c','#17456e');
+ d.innerHTML=`<div class="wxs"><div class="sh"><h2>${f.state==='post'?'Match weather':'Match forecast'}</h2><button aria-label="Close" data-close>${cross}</button></div><div class="sb"><p style="margin:0">${esc(f.venue)}, ${day(f.date)}</p>${r?`<div class="rainh">${r.head}</div><p style="margin:4px 0 0">${r.note}</p>`:''}
+ <table><tr><th>Time<th><span class="sr">Sky</span><th>Rain<th>Temp<th>Wind</tr>${w.hrs.map(x=>{const k=sky(x.code,x.day),post=f.state==='post';return`<tr><td><b>${hour(x.at)}</b><td class="ic">${k.svg}<small>${k.n}</small><td>${post?x.mm.toFixed(1)+' mm':x.pop==null?'-':`${x.pop}%<div class="rbar"><i style="width:${x.pop}%"></i></div>`}<td>${x.t}°<td>${x.wind} km/h</tr>`}).join('')}</table>
+ <p style="margin:14px 0 0;font-size:14px">Times are in your time zone. ${f.state==='post'?'Estimated for the area, not measured at the ground.':'Forecasts change, so check again closer to the match.'}</p></div></div>`;
+ if(!d.open)d.showModal();d.scrollTop=0}
+const cross='<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>';
 
 /* ---------- views ---------- */
 const col=id=>TEAMS[id]?.[1]||'#4b4453';
@@ -297,9 +315,9 @@ const mark=b=>b.out?'W':b.run+({wide:'wd','no ball':'nb',bye:'b','leg bye':'lb'}
 const cls=b=>b.out?' bw':/six/.test(b.type)?' b6':/four/.test(b.type)?' b4':'';
 
 function heroHTML(f){
- const m=S.matches[f.id],w=S.wx[f.id],k=w?.t!=null&&sky(w.code,w.day);
+ const m=S.matches[f.id],w=S.wx[f.id],k=w?.t!=null&&sky(w.code,w.day),rn=k&&rain(f);
  const top=`<div class="top"><div><b>${f.state==='in'?SNAP?'Saved score':'<i class="livedot"></i>Live':esc(f.no.replace(/ \(.*/,''))}</b><span>${esc(f.venue)}</span></div>
- ${k?`<div class="wx"><div><strong>${w.t}°</strong><small>${k.n} ${w.when}</small></div>${k.svg}</div>`:`<div class="wx"><small>${w?.far?'Forecast available closer to the day':'Weather unavailable'}</small></div>`}</div>`;
+ ${k?`<button class="wx" data-wx aria-label="${w.t} degrees, ${k.n} ${w.when}. Show the match forecast"><span><strong>${w.t}°</strong><small>${k.n} ${w.when}</small>${rn?.p!=null?`<small class="rn">Rain ${rn.p}%</small>`:''}</span>${k.svg}</button>`:`<div class="wx"><small>${w?.far?'Forecast available closer to the day':'Weather unavailable'}</small></div>`}</div>`;
  const t=tossLine(m,f),flip=t?`<div class="flip"><svg viewBox="0 0 30 30" aria-hidden="true"><g transform="rotate(38 15 15)"><rect x="11" y="9" width="8" height="19" rx="2.500" fill="#f2cf94"/><path d="M15 10v17" stroke="#c89b58" stroke-width="1.500"/><rect x="13" y="1" width="4" height="9" rx="1.500" fill="#1b1720"/></g></svg><span>${esc(t)}</span></div>`:'';
  const [A,B]=f.teams,back=S.picked&&list().some(x=>x.state==='in'&&x.id!==f.id)?'<button class="pill" data-live>Go to the live match</button>':'';
  const replay=S.balls[f.id]?.list.some(b=>b.balls||b.run)?'<button class="pill" data-replay>Replay the last over</button>':'';
@@ -368,8 +386,8 @@ function capHTML(){
 
 function squad(id){const t=tally().filter(p=>p.team===id),g=[['Batters',/bat|opening|order/i],['Wicketkeepers',/keeper/i],['All-rounders',/all-?rounder/i],['Bowlers',/bowl/i],['Others',/./]],
  kind=p=>/keeper/i.test(p.role)?1:/all-?rounder/i.test(p.role)?2:/bowl/i.test(p.role)?3:/bat|open|order/i.test(p.role)?0:4;
- const d=$('#sheet');d.style.setProperty('--c',col(id));
- d.innerHTML=`<div class="sh">${logo(id)}<h2>${esc(TEAMS[id]?.[0]||'Squad')}</h2><button aria-label="Close" data-close><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div><div class="sb"><p class="note">Everyone named in a team this season. Contracted players who haven't been picked yet aren't in the feed.</p>${t.length?g.map(([n],k)=>{const l=t.filter(p=>kind(p)===k).sort((a,b)=>b.apps-a.apps||a.name.localeCompare(b.name));
+ const d=$('#sheet');d.setAttribute('aria-label','Squad');d.style.setProperty('--c',col(id));
+ d.innerHTML=`<div class="sh">${logo(id)}<h2>${esc(TEAMS[id]?.[0]||'Squad')}</h2><button aria-label="Close" data-close>${cross}</button></div><div class="sb"><p class="note">Everyone named in a team this season. Contracted players who haven't been picked yet aren't in the feed.</p>${t.length?g.map(([n],k)=>{const l=t.filter(p=>kind(p)===k).sort((a,b)=>b.apps-a.apps||a.name.localeCompare(b.name));
  return l.length?`<h3>${n}</h3><table><tr><th>Player<th>Mat<th>Runs<th>Wkts</tr>${l.map(p=>`<tr><td><b>${esc(p.name)}${p.capt?' (captain)':''}</b><small>${esc([p.bat,p.bowl].filter(Boolean).join(', '))}</small><td>${p.apps}<td>${p.runs}<td>${p.w}</tr>`).join('')}</table>`:''}).join(''):`<p>${S.season?'No team sheets yet.':'Still loading team sheets. Try again in a moment.'}</p>`}</div>`;
  if(!d.open)d.showModal();d.scrollTop=0}
 
@@ -445,6 +463,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.da
  else if('morenews'in d){S.newsAll=true;render()}
  else if(d.show){S.fxShow=d.show;render()}
  else if('live'in d)pick(null,false)
+ else if('wx'in d)weatherSheet(current())
  else if('replay'in d)replay()
  else if(d.all){S.fxShow=d.all;S.fxTeam='';go('fixtures')}
  else if(d.squad)squad(d.squad)
