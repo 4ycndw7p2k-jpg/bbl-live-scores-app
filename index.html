@@ -72,6 +72,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #fx .pea{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px}
 #fx .stumps{position:absolute;left:50%;top:46%;width:min(56vw,250px);translate:-50% -50%;overflow:visible}
 #fx .out{position:absolute;inset:16px 0 auto;text-align:center;font:800 clamp(64px,18vw,120px)/.9 var(--big)}
+/* win chance */
+#win{padding-bottom:0}.wnum{display:flex;justify-content:space-between;margin-top:12px;--s:44px}.wnum>span{display:flex;align-items:center;gap:10px;font-weight:600;line-height:1.1}.wnum>span:last-child{flex-direction:row-reverse;text-align:right}.wnum b{display:block;font:800 44px/.95 var(--big);font-variant-numeric:tabular-nums}
+.wbar{display:flex;gap:3px;height:16px;border-radius:8px;overflow:hidden;margin-top:10px}.wbar i{transition:width .8s}
+.wchart{position:relative;height:clamp(170px,26vw,260px);margin-top:14px;border-radius:12px;overflow:hidden;background:var(--soft);touch-action:pan-y;cursor:crosshair}.wchart svg{position:absolute;inset:0;width:100%;height:100%}
+.wk{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;border:2px solid #1b1720;pointer-events:none}.wcur{position:absolute;inset:0 auto 0 0;width:2px;background:var(--cap);pointer-events:none}
+.wl{position:absolute;left:10px;color:#fff;font:700 18px/1 var(--big);pointer-events:none;text-shadow:0 0 4px #0008}.wl.t{top:10px}.wl.b{bottom:10px}
+.wax{display:grid;grid-template-columns:var(--m) 1fr;font-size:14px;color:var(--dim);margin-top:6px}
 /* cards */
 section{padding-block:26px}
 .cols{display:grid;gap:12px 48px}@media(min-width:940px){.cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
@@ -136,6 +143,7 @@ nav button{white-space:nowrap}@media(max-width:400px){nav button{font-size:13px}
     <div id="hero"><div class="w"><p style="min-height:300px">Loading scores</p></div></div>
     <div id="fx" aria-hidden="true"></div>
   </div>
+  <section id="win" class="w" hidden></section>
   <div class="w cols"><section id="card"></section><section id="next"></section></div>
 </div>
 <div id="fixtures" hidden></div>
@@ -233,11 +241,9 @@ function readBall(i){const d=i.dismissal||{},t=i.playType?.description||'';retur
  bats:[i.batsman,i.otherBatsman].filter(b=>b?.athlete?.name).map(b=>({id:b.athlete.id,name:b.athlete.displayName,r:b.totalRuns,b:b.faced})),
  bowl:i.bowler?.athlete?.name?{name:i.bowler.athlete.displayName,w:i.bowler.wickets,r:i.bowler.conceded,o:i.bowler.overs}:null}}
 async function loadBalls(id){
- const B=S.balls[id]??={pages:0,list:[]};let p=Math.max(1,B.pages);
- for(;;){const c=(await get(`${API}playbyplay?event=${id}&page=${p}`)).commentary;
-  if(!B.pages&&c.pageCount>2){B.pages=c.pageCount-1;p=B.pages;continue} // first visit: only the last two pages matter
-  for(const i of c.items||[]){const b=readBall(i),k=B.list.findIndex(x=>x.id===b.id);k<0?B.list.push(b):B.list[k]=b}
-  B.pages=p;if(p>=c.pageCount)break;p++}
+ const B=S.balls[id]??={pages:0,list:[]},add=c=>{for(const i of c.items||[]){const b=readBall(i),k=B.list.findIndex(x=>x.id===b.id);k<0?B.list.push(b):B.list[k]=b}};
+ if(!B.pages){const c=(await get(`${API}playbyplay?event=${id}&limit=400`)).commentary;add(c);B.pages=Math.max(1,Math.ceil(c.count/25))} // the whole match once
+ else for(let p=B.pages;;p++){const c=(await get(`${API}playbyplay?event=${id}&page=${p}`)).commentary;add(c);B.pages=p;if(p>=c.pageCount)break} // then the newest balls
  B.list.sort((a,b)=>a.seq-b.seq);return B.list}
 
 async function loadLadder(){const j=await get(`https://site.api.espn.com/apis/v2/sports/cricket/${LG.id}/standings`);
@@ -290,6 +296,43 @@ function weatherSheet(f){const w=S.wx[f.id],r=rain(f),d=$('#sheet');if(!w?.hrs)r
  <p style="margin:14px 0 0;font-size:14px">Times are in your time zone. ${f.state==='post'?'Estimated for the area, not measured at the ground.':'Forecasts change, so check again closer to the match.'}</p></div></div>`;
  if(!d.open)d.showModal();d.scrollTop=0}
 const cross='<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>';
+
+/* ---------- win chance ---------- */
+/* Fitted to 213 BBL and WBBL matches from 2022 to 2026 and checked on seasons left out of the fit (see model/). Knows runs, wickets, balls and league; not players or pitch. */
+const WM={k:2.0573,women:.956,z:[0,11.5,38.7,57.2,92.6,108.2,145.3,177.6,210.8,252.1,287.1],spread:3.8286,first:[1.0884,.5348,40.6873],chase:[1.075,1.3733]};
+const phi=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-d:d};
+const moreRuns=(left,wkts)=>{const g=LG.k==='wbbl'?WM.women:1,z=WM.z[Math.max(0,10-wkts)]*g;return z?z*(1-Math.exp(-WM.k*g*left/z)):0};
+/* chance that the side batting now wins */
+function winChance(n,left,wkts,runs,target,limit){
+ if(n===1)return phi((runs+moreRuns(left,wkts)-WM.first[0]*moreRuns(limit,0))/Math.hypot(WM.first[1]*Math.sqrt(WM.spread*left),WM.first[2]));
+ const need=target-runs;if(need<=0)return 1;if(left<=0||wkts>=10)return need===1?.5:0;
+ return phi((WM.chase[0]*moreRuns(left,wkts)-need+.5)/Math.sqrt(WM.chase[1]**2*WM.spread*left+1))}
+/* one point per ball: p is the chance for the side that batted first */
+function winLine(f){
+ const m=S.matches[f.id],L=S.balls[f.id]?.list||[],one=m?.inns.find(i=>i.n===1),two=m?.inns.find(i=>i.n===2);let l=L;
+ if(playing&&f.id===S.sel){const k=L.findIndex(b=>b.id===(S.shown||S.from)?.id);if(k>=0)l=L.slice(0,k+(S.shown?1:0))} // don't give away a ball before its animation
+ const first=one?.team||l.find(b=>b.n===1)?.team;if(!first)return null;const pts=[];
+ for(const b of l){if(b.n>2||!b.team)continue;const w=winChance(b.n,Math.max(0,b.limit-b.balls),b.wkts,b.runs,two?.target||b.target||(one?one.runs+1:0),b.limit),q=pts.at(-1);
+  const pt={n:b.n,balls:b.balls,runs:b.runs,wkts:b.wkts,limit:b.limit,out:b.out,p:b.n===1?w:1-w};
+  if(q&&q.n===b.n&&q.balls===b.balls)pts[pts.length-1]={...pt,out:pt.out||q.out};else pts.push(pt)}
+ return pts.length?{pts,first:f.teams.find(t=>t.id===first)||f.teams[0],len1:Math.max(...pts.filter(p=>p.n===1).map(p=>f.state==='post'||two?p.balls:p.limit),1)}:null}
+const pct=p=>Math.min(99,Math.max(1,Math.round(p*100)));
+function winHTML(f){
+ const w=f.state!=='pre'&&winLine(f);if(!w||(f.state==='post'&&w.pts.length<20))return'';
+ const A=w.first,B=f.teams.find(t=>t!==A),last=w.pts.at(-1),over=f.state==='post'&&!playing,p=pct(last.p),W=1000,H=300,len2=w.pts.find(x=>x.n===2)?.limit||w.pts[0].limit;
+ const end2=over?Math.max(...w.pts.filter(x=>x.n===2).map(x=>x.balls),1):len2,tot=w.len1+end2,X=x=>(x.n===1?x.balls:w.len1+x.balls)*W/tot,Y=x=>H-x.p*H,xy=w.pts.map(x=>X(x).toFixed(1)+' '+Y(x).toFixed(1));
+ const x0=X(w.pts[0]).toFixed(1),x1=X(last).toFixed(1),champ=over&&f.teams.find(t=>t.win),low=champ&&Math.min(...w.pts.map(x=>champ===A?x.p:1-x.p));
+ return`<h2>Win chance</h2>${over?`<p style="margin:6px 0 0">${champ?`${esc(short(champ.name))} won. Their chance was as low as ${pct(low)}% along the way.`:esc(f.sum)}</p>`
+ :`<div class="wnum"><span>${logo(A.id)}<span><b>${p}%</b>${esc(short(A.name))}</span></span><span>${logo(B.id)}<span><b>${100-p}%</b>${esc(short(B.name))}</span></span></div><div class="wbar" role="img" aria-label="${esc(A.name)} ${p}%, ${esc(B.name)} ${100-p}%"><i style="width:${p}%;background:${col(A.id)}"></i><i style="flex:1;background:${col(B.id)}"></i></div>`}
+ <div class="wchart" id="wchart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path fill="${col(B.id)}" d="M${x0} 0H${x1}V${H}H${x0}z"/><path fill="${col(A.id)}" d="M${x0} ${H}L${xy.join('L')}L${x1} ${H}z"/><path d="M0 150H1000" stroke="#ffffff80" stroke-dasharray="3 7" vector-effect="non-scaling-stroke"/>
+ <path d="M${xy.join('L')}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="M${w.len1*W/tot} 0V${H}" stroke="var(--ink)" stroke-width="1.500" vector-effect="non-scaling-stroke"/></svg>
+ ${w.pts.filter(x=>x.out).map(x=>`<i class="wk" style="left:${X(x)/W*100}%;top:${Y(x)/H*100}%"></i>`).join('')}<span class="wl t">${esc(short(B.name))}</span><span class="wl b">${esc(short(A.name))}</span><i class="wcur" hidden></i></div>
+ <div class="wax" style="--m:${w.len1*100/tot}%"><span>${esc(short(A.name))} bat</span><span>${esc(short(B.name))} bat</span></div>
+ <p class="note" id="wread">Dots are wickets. Touch the chart to see any ball.</p><p class="note" style="margin-top:4px">Our own estimate from past BBL and WBBL matches, not the WinViz shown on TV.</p>`}
+function winRead(e){const c=e.target.closest?.('#wchart'),f=c&&current(),w=f&&winLine(f);if(!w)return;const r=c.getBoundingClientRect(),len2=w.pts.find(x=>x.n===2)?.limit||w.pts[0].limit,over=f.state==='post'&&!playing,tot=w.len1+(over?Math.max(...w.pts.filter(x=>x.n===2).map(x=>x.balls),1):len2);
+ const at=(e.clientX-r.left)/r.width*tot,q=w.pts.reduce((a,x)=>{const d=x=>Math.abs((x.n===1?x.balls:w.len1+x.balls)-at);return d(x)<d(a)?x:a}),A=w.first,B=f.teams.find(t=>t!==A),k=c.querySelector('.wcur'),p=pct(q.p);
+ k.hidden=false;k.style.left=(q.n===1?q.balls:w.len1+q.balls)*100/tot+'%';$('#wread').textContent=`${short((q.n===1?A:B).name)} ${q.runs}/${q.wkts} after ${ovs(q.balls)} overs: ${short(A.name)} ${p}%, ${short(B.name)} ${100-p}%`}
+for(const t of['pointerdown','pointermove'])document.addEventListener(t,winRead);
 
 /* ---------- views ---------- */
 const col=id=>TEAMS[id]?.[1]||'#4b4453';
@@ -395,7 +438,7 @@ function render(){if(home)return;
  const f=current();
  if(f&&!S.hold){const[c,h]=heroHTML(f);$('.stage').style.setProperty('--team',c);put($('#hero'),`<div class="w">${h}</div>`)}
  else if(!f&&S.failed)put($('#hero'),'<div class="w"><div class="won">Scores aren’t loading</div><p class="facts">Check your connection. The app keeps trying.</p></div>');
- if(f){const a=document.activeElement?.id;put($('#card'),cardHTML(f));put($('#next'),nextHTML(f));if(a!=='fxteam')put($('#fixtures'),fixturesHTML());if(a!=='newsteam')put($('#news'),newsHTML());put($('#ladder'),ladderHTML());put($('#cap'),capHTML());if(a&&document.activeElement===document.body)document.getElementById(a)?.focus({preventScroll:true})}
+ if(f){const a=document.activeElement?.id,wh=winHTML(f);put($('#win'),wh);$('#win').hidden=!wh;put($('#card'),cardHTML(f));put($('#next'),nextHTML(f));if(a!=='fxteam')put($('#fixtures'),fixturesHTML());if(a!=='newsteam')put($('#news'),newsHTML());put($('#ladder'),ladderHTML());put($('#cap'),capHTML());if(a&&document.activeElement===document.body)document.getElementById(a)?.focus({preventScroll:true})}
  for(const t of['scores','fixtures','news','ladder','cap']){$('#'+t).hidden=t!==S.tab;$(`[data-tab=${t}]`)[t===S.tab?'setAttribute':'removeAttribute']('aria-current','page')}
  const m=$('#msg'),t=SNAP?`Preview: scores saved ${day(SNAP.at)}, ${clock(SNAP.at)}. Not live.`:S.failed&&f?'Can’t reach the score feed. Showing the last scores, still trying.':'';
  m.hidden=!t;m.firstElementChild.textContent=t}
@@ -428,7 +471,7 @@ async function effect(b){
  fx.className='on';await sleep(kind==='w'?2700:2000)}
 async function leave(){const fx=$('#fx');if(!fx.className)return;if(!calm())await fx.animate([{transform:'none'},{transform:'translateY(-101%)'}],{duration:380,easing:'ease-in'}).finished.catch(()=>{});fx.className='';fx.innerHTML=''}
 async function play(balls,from){ // each ball: effect first, then the new score rolls in
- if(playing||!balls.length)return;playing=true;const id=S.sel;let old=from;
+ if(playing||!balls.length)return;playing=true;S.from=balls[0];const id=S.sel;let old=from;
  try{for(const b of balls){if(S.sel!==id)break;
   const to=`${b.runs}/${b.wkts}`,prev=S.shown;S.hold=true;await effect(b);S.hold=false;if(S.sel!==id)break;S.shown=b;
   if(old&&old!==to){render();const el=$('#hero .score');if(el){el.textContent=old}}else render();
