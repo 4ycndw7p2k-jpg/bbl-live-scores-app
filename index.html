@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-AU"><head><meta charset="utf-8">
 <title>BBL</title>
-<meta name="claude:search" content="Unofficial Big Bash League cricket scores app. Shows the match score with animated sixes, fours and wickets, the bat flip result, venue weather, batting and bowling scorecards by innings, season fixtures and results by team, the ladder with team squads, and the leading run-scorers and wicket-takers. Bold team-coloured scoreboard with bottom tabs.">
+<meta name="claude:search" content="Unofficial Big Bash League cricket scores app. Shows the match score with animated sixes, fours and wickets, the bat flip result, venue weather, batting and bowling scorecards by innings, season fixtures and results by team, latest league news, the ladder with team squads, and the leading run-scorers and wicket-takers. Bold team-coloured scoreboard with bottom tabs.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BBL"><meta name="theme-color" content="#1b1720">
@@ -83,6 +83,12 @@ td b{font-weight:600}td small{display:block;font-size:14px;color:var(--dim);line
 .fxl{grid-template-columns:auto 1fr auto}.fxl small{display:block;line-height:1.35}.ftime{font:700 20px/1.2 var(--big);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fday{font-size:24px;margin:28px 0 2px}
 .pickt{display:flex;align-items:center;gap:12px;margin-top:12px;font-weight:600}.pickt select{flex:1;min-height:46px;font:inherit;font-weight:500;color:var(--ink);background:var(--bg);border:1px solid var(--dim);border-radius:12px;padding:0 12px}
+.nlist{margin-top:16px}.story{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;align-items:center;color:inherit;text-decoration:none;padding:14px 0;border-bottom:1px solid var(--line)}
+.story .logo{--c:#38323f}.nlogo{display:flex;justify-content:center;--s:52px}.nlogo.two{--s:36px;justify-content:start}.nlogo.two .logo+.logo{margin:16px 0 0 -12px}.nlogo i{font-size:18px}
+.story b{display:block;font-weight:600;font-size:17px;line-height:1.25}.story small{display:block;font-size:14px;color:var(--dim);margin-top:5px}.story:hover b{text-decoration:underline}
+.story.lead{grid-template-columns:minmax(0,1fr)}.lead b{font:700 30px/1.05 var(--big)}.ndesc{display:block;margin-top:6px}
+.nhead{display:flex;justify-content:center;align-items:center;gap:26px;height:172px;border-radius:16px;--s:112px;background:linear-gradient(108deg,var(--c) 50%,var(--d) 50.2%)}.nhead i{font-size:40px}
+@media(min-width:760px){.story.lead{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}.nhead{height:220px}}
 /* ladder */
 .ladder td{vertical-align:middle;padding-block:7px}.ladder button{display:flex;align-items:center;gap:11px;min-height:48px;width:100%;font-weight:600;line-height:1.15}
 .ladder .pts{font:800 24px/1 var(--big)}.ladder th,.ladder td{padding-left:8px}
@@ -103,6 +109,7 @@ dialog::backdrop{background:#0009}@media(min-width:700px){dialog{margin:auto;bor
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav button{flex:1;max-width:190px;min-height:62px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:14px;font-weight:600;color:var(--dim)}
 nav svg{width:26px;height:26px}nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] svg{background:var(--cap);color:#1b1720;border-radius:14px;padding:3px 0;width:52px;height:28px}
+nav button{white-space:nowrap}@media(max-width:400px){nav button{font-size:13px}nav [aria-current=page] svg{width:46px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head><body>
 <div id="msg" hidden><div class="w" role="status"></div></div>
@@ -116,6 +123,7 @@ nav svg{width:26px;height:26px}nav [aria-current=page]{color:var(--ink)}nav [ari
   <div class="w cols"><section id="card"></section><section id="next"></section></div>
 </div>
 <div id="fixtures" hidden></div>
+<div id="news" hidden></div>
 <div id="ladder" hidden></div>
 <div id="cap" hidden></div>
 </main>
@@ -125,6 +133,7 @@ nav svg{width:26px;height:26px}nav [aria-current=page]{color:var(--ink)}nav [ari
 <nav aria-label="Main">
 <button data-tab="scores"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13" cy="13" r="9"/><path d="M9 5.2c3 5 3 10.600 0 15.600M17 5.200c-3 5-3 10.600 0 15.600"/></svg>Scores</button>
 <button data-tab="fixtures"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="18" height="16" rx="3"/><path d="M4 11h18M9 3v5M17 3v5"/></svg>Fixtures</button>
+<button data-tab="news"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h14v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM18 10h4v9a2 2 0 0 1-4 0M8 15h6M8 18h6"/><path d="M8 9h6v2H8z"/></svg>News</button>
 <button data-tab="ladder"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M5 6h16M5 13h11M5 20h6"/></svg>Ladder</button>
 <button data-tab="cap"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c0-7 4-10.500 8.500-10.500S20 10 20 15.500c2 .5 3.500 1.500 4 3-6-1.500-13-1.500-20-1.500z"/></svg>Yellow cap</button>
 </nav>
@@ -149,8 +158,8 @@ const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/&amp;/g,'&').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-const store={get(k){try{return JSON.parse(localStorage['bbl3:'+k])}catch{return null}},set(k,v){try{localStorage['bbl3:'+k]=JSON.stringify(v)}catch{}}};
-const S={fixtures:{},matches:{},balls:{},wx:{},ladder:null,sel:null,picked:false,team:null,inn:null,tab:'scores',capBy:'runs',fxShow:'pre',fxTeam:'',season:false,failed:false};
+const store={get(k){try{return JSON.parse(localStorage['bbl4:'+k])}catch{return null}},set(k,v){try{localStorage['bbl4:'+k]=JSON.stringify(v)}catch{}}};
+const S={fixtures:{},matches:{},balls:{},wx:{},ladder:null,sel:null,picked:false,team:null,inn:null,tab:'scores',capBy:'runs',fxShow:'pre',fxTeam:'',news:{},newsTeam:'',newsAll:false,season:false,failed:false};
 let playing=false;
 
 /* ---------- feed ---------- */
@@ -185,7 +194,16 @@ function readMatch(j){
     if(!used&&I.team===r.team.id)I.yet.push(a.displayName)}}}
  for(const i of m.inns){i.bat.sort((a,b)=>a.pos-b.pos);i.bowl.sort((a,b)=>a.pos-b.pos)}
  return m}
-async function loadMatch(id){return S.matches[id]=readMatch(await get(API+'summary?event='+id))}
+async function loadMatch(id){const j=await get(API+'summary?event='+id);addNews(j.news?.articles,true);return S.matches[id]={...readMatch(j),at:Date.now()}}
+/* the league's news feed is mostly general cricket, so keep only stories tagged BBL or a BBL team; stories attached to a match always count */
+function addNews(l,all){for(const a of l||[]){const c=a.categories||[],teams=[...new Set(c.map(x=>String(x.teamId||'')).filter(x=>TEAMS[x]))],url=(a.links?.web?.href||'').replace(/^http:/,'https:');
+  if(!/^https:\/\//.test(url)||!a.headline||!(all||teams.length||c.some(x=>x.leagueId===8044)))continue;
+  S.news[a.id]={id:a.id,at:a.published,head:a.headline,desc:a.description||'',url,teams,report:a.type==='Recap'}}}
+async function loadNews(){addNews((await get(API+'news?limit=50')).articles);saveNews()}
+const stories=()=>{const seen=new Set;return Object.values(S.news).sort((a,b)=>a.at<b.at?1:-1).filter(a=>!seen.has(a.head)&&seen.add(a.head))};
+const saveNews=()=>store.set('news',stories().slice(0,100));
+/* reports are often written after a match ends, so scorecards are fetched again until two days later */
+const settled=(f,m)=>m?.state==='post'&&m.at>+new Date(f.date)+1728e5;
 
 function readBall(i){const d=i.dismissal||{},t=i.playType?.description||'';return{id:i.period+'-'+i.id,seq:+i.sequence||0,n:i.period,type:t,run:+i.scoreValue||0,
  out:!!d.dismissal||t==='out',text:i.shortText||'',how:(d.text||'').replace(/\s*\((\d+m )?\d+b .*$/,'').replace(/\s+/g,' ').trim(),
@@ -212,8 +230,8 @@ async function loadSeason(cal){ // every fixture, then every finished scorecard 
  await pool(cal.map(d=>d.slice(0,10).replace(/-/g,'')).filter(d=>!(old[d]>Date.now()-(d<today?864e5*3:36e5*6))),5,async d=>{const j=await loadDay(d);
   if(d>today||(j.events||[]).every(e=>e.status.type.state==='post'))old[d]=Date.now()});
  store.set('days',old);store.set('fixtures',Object.values(S.fixtures));render();
- await pool(Object.values(S.fixtures).filter(f=>f.state==='post'&&S.matches[f.id]?.state!=='post'),4,async f=>{const c=store.get('m'+f.id);if(c)S.matches[f.id]=c;else{const m=await loadMatch(f.id);if(m.state==='post')store.set('m'+f.id,m)}});
- S.season=true;S.loading=false;render()}
+ await pool(Object.values(S.fixtures).filter(f=>f.state==='post'&&!settled(f,S.matches[f.id])),4,async f=>{const c=store.get('m'+f.id);if(settled(f,c))S.matches[f.id]=c;else{const m=await loadMatch(f.id);if(m.state==='post')store.set('m'+f.id,m)}});
+ S.season=true;S.loading=false;saveNews();render()}
 
 /* ---------- weather ---------- */
 async function loadWeather(f){
@@ -305,6 +323,12 @@ function fixturesHTML(){const past=S.fxShow==='post',seg=`<div class="seg" role=
 const fxRow=f=>{const tba=f.teams.every(t=>!TEAMS[t.id]),no=f.no.replace(/ \(.*/,''),pre=f.state==='pre';
  return`<button class="fx fxl" data-match="${esc(f.id)}"><span class="pair">${f.teams.map(t=>logo(t.id)).join('')}</span><span><b>${tba?esc(no||'Final series')+': teams to be decided':f.teams.map(t=>esc(short(t.name))).join(' v ')}</b><small>${pre?'':(f.state==='in'?(SNAP?'In progress when saved':'Live now'):esc(f.sum))+'<br>'}${[tba?'':no,f.venue||'Venue to be decided'].filter(Boolean).map(esc).join(', ')}</small></span><span class="ftime">${pre?clock(f.date):f.state==='in'?'<i class="livedot"></i>':f.teams.map(t=>esc(t.score||'-')).join('<br>')}</span></button>`};
 
+const ago=d=>{const m=Math.max(1,Math.round((Date.now()-new Date(d))/6e4));return m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} hr ago`:m<2880?'Yesterday':day(d,{day:'numeric',month:'short'})};
+function newsHTML(){const all=stories().filter(a=>!S.newsTeam||a.teams.includes(S.newsTeam)),l=S.newsAll?all:all.slice(0,12);
+ const pic=(a,i)=>{const t=a.teams.length&&a.teams.length<4?a.teams.slice(0,2):[];return i?`<span class="nlogo${t.length>1?' two':''}">${t.map(logo).join('')||'<span class="logo"><i>BBL</i></span>'}</span>`:`<span class="nhead" style="--c:${col(t[0])};--d:${col(t[1]||t[0])}">${t.map(logo).join('')||'<span class="logo"><i>BBL</i></span>'}</span>`},meta=a=>`<small>${[a.report?'Match report':'',a.teams.map(t=>short(TEAMS[t][0])).join(', '),ago(a.at)].filter(Boolean).map(esc).join(' · ')}</small>`;
+ return`<div class="w pagehead"><h1>News</h1><label class="pickt">Team<select id="newsteam"><option value="">All teams</option>${Object.entries(TEAMS).map(([id,t])=>`<option value="${id}"${id===S.newsTeam?' selected':''}>${t[0]}</option>`).join('')}</select></label>
+ <div class="nlist">${l.map((a,i)=>`<a class="story${i?'':' lead'}" href="${esc(a.url)}" target="_blank" rel="noopener">${pic(a,i)}<span><b>${esc(a.head)}</b>${i?'':`<span class="ndesc">${esc(a.desc)}</span>`}${meta(a)}</span></a>`).join('')||`<p class="note">${S.loading||!S.season?'Loading the news':'No stories for this team yet.'}</p>`}</div>
+ ${all.length>l.length?`<button class="more" data-morenews>Show ${all.length-l.length} older stories</button>`:''}<p class="note">Stories open on ESPN.</p></div>`}
 function ladderHTML(){return`<div class="w pagehead"><h1>Ladder</h1><p class="dim" style="margin:6px 0 14px">Tap a team to see its squad.</p>${S.ladder?`<table class="ladder"><tr><th>Team<th>P<th>W<th>L<th><abbr title="No result or tied" style="text-decoration:none">NR</abbr><th>NRR<th>Pts</tr>${S.ladder.map(t=>`<tr><td><button data-squad="${esc(t.id)}">${logo(t.id)}<span>${esc(t.name)}</span></button><td>${esc(t.p)}<td>${esc(t.w)}<td>${esc(t.l)}<td>${t.nr}<td>${t.nrr>0?'+':''}${t.nrr.toFixed(2)}<td class="pts">${esc(t.pts)}</tr>`).join('')}</table><p class="note">NR counts no results and ties. NRR is net run rate.</p>`:`<p class="note">${S.failed?'The ladder could not load.':'Loading the ladder'}</p>`}</div>`}
 
 function tally(){const P={};for(const m of Object.values(S.matches)){
@@ -331,8 +355,8 @@ function render(){
  const f=current();
  if(f&&!S.hold){const[c,h]=heroHTML(f);$('.stage').style.setProperty('--team',c);put($('#hero'),`<div class="w">${h}</div>`)}
  else if(!f&&S.failed)put($('#hero'),'<div class="w"><div class="won">Scores aren’t loading</div><p class="facts">Check your connection. The app keeps trying.</p></div>');
- if(f){const a=document.activeElement?.id;put($('#card'),cardHTML(f));put($('#next'),nextHTML(f));if(a!=='fxteam')put($('#fixtures'),fixturesHTML());put($('#ladder'),ladderHTML());put($('#cap'),capHTML());if(a&&document.activeElement===document.body)document.getElementById(a)?.focus({preventScroll:true})}
- for(const t of['scores','fixtures','ladder','cap']){$('#'+t).hidden=t!==S.tab;$(`[data-tab=${t}]`)[t===S.tab?'setAttribute':'removeAttribute']('aria-current','page')}
+ if(f){const a=document.activeElement?.id;put($('#card'),cardHTML(f));put($('#next'),nextHTML(f));if(a!=='fxteam')put($('#fixtures'),fixturesHTML());if(a!=='newsteam')put($('#news'),newsHTML());put($('#ladder'),ladderHTML());put($('#cap'),capHTML());if(a&&document.activeElement===document.body)document.getElementById(a)?.focus({preventScroll:true})}
+ for(const t of['scores','fixtures','news','ladder','cap']){$('#'+t).hidden=t!==S.tab;$(`[data-tab=${t}]`)[t===S.tab?'setAttribute':'removeAttribute']('aria-current','page')}
  const m=$('#msg'),t=SNAP?`Preview: scores saved ${day(SNAP.at)}, ${clock(SNAP.at)}. Not live.`:S.failed&&f?'Can’t reach the score feed. Showing the last scores, still trying.':'';
  m.hidden=!t;m.firstElementChild.textContent=t}
 
@@ -386,7 +410,7 @@ async function openMatch(){const f=current();if(!f)return;loadWeather(f);if(f.st
 async function tick(){
  if(busy)return;busy=true;clearTimeout(timer);
  try{const j=await loadDay();calendar=j.leagues?.[0]?.calendar||calendar;await loadDay(ymd(new Date()));S.failed=false;render();await openMatch();
-  if(Date.now()-lastFull>18e5){lastFull=Date.now();loadLadder().then(render,()=>{});loadSeason(calendar).catch(()=>{S.loading=false})}
+  if(Date.now()-lastFull>18e5){lastFull=Date.now();loadLadder().then(render,()=>{});loadNews().then(render,()=>{});loadSeason(calendar).catch(()=>{S.loading=false})}
  }catch(e){S.failed=true}
  busy=false;render();const live=list().some(f=>f.state==='in');timer=setTimeout(tick,document.hidden?6e4:S.failed?15e3:live?1e4:6e4)}
 
@@ -396,6 +420,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.da
  else if(d.team){S.team=d.team;render()}
  else if(d.inn){S.inn=+d.inn;render()}
  else if(d.match){pick(d.match,true);if(S.tab!=='scores')location.hash='scores'}
+ else if('morenews'in d){S.newsAll=true;render()}
  else if(d.show){S.fxShow=d.show;render()}
  else if('live'in d)pick(null,false)
  else if('replay'in d)replay()
@@ -403,9 +428,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.da
  else if(d.squad)squad(d.squad)
  else if(d.cap){S.capBy=d.cap;render()}
  else if('close'in d)$('#sheet').close()});
-document.addEventListener('change',e=>{if(e.target.id==='fxteam'){S.fxTeam=e.target.value;e.target.blur();render()}});
-function route(){const h=location.hash.slice(1);S.tab=['fixtures','ladder','cap'].includes(h)?h:'scores';render();scrollTo(0,0)}
+document.addEventListener('change',e=>{const k={fxteam:'fxTeam',newsteam:'newsTeam'}[e.target.id];if(k){S[k]=e.target.value;S.newsAll=false;e.target.blur();render()}});
+function route(){const h=location.hash.slice(1);S.tab=['fixtures','news','ladder','cap'].includes(h)?h:'scores';render();scrollTo(0,0)}
 addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!SNAP)tick()});addEventListener('online',()=>SNAP||tick());
-if(SNAP)Object.assign(S,SNAP.data,{season:true});else S.ladder=store.get('ladder');
+if(SNAP)Object.assign(S,SNAP.data,{season:true});else {S.ladder=store.get('ladder');for(const a of store.get('news')||[])S.news[a.id]=a}
 route();if(!SNAP)tick();
 </script></body></html>
