@@ -1,9 +1,8 @@
-"""Adds team logos to index.html, or (with a snapshot file) writes a preview page. Usage: build.py logos DIR | build.py preview SNAP OUT"""
-import base64,json,re,sys
+"""Adds team logos to index.html, or (with a snapshot file, data keyed by league) writes a preview page. Usage: build.py logos DIR | build.py preview SNAP OUT"""
+import base64,glob,json,os,re,sys
 s=open('index.html').read()
 if sys.argv[1]=='logos':
-    ids=re.findall(r"(\d{6}):\['",s)
-    s=re.sub(r'^const LOGOS=.*$',lambda m:'const LOGOS='+json.dumps({i:'data:image/png;base64,'+base64.b64encode(open(f'{sys.argv[2]}/{i}.png','rb').read()).decode() for i in ids})+';',s,flags=re.M)
+    s=re.sub(r'^const LOGOS=.*$',lambda m:'const LOGOS='+json.dumps({os.path.basename(f)[:-4]:'data:image/png;base64,'+base64.b64encode(open(f,'rb').read()).decode() for f in sorted(glob.glob(sys.argv[2]+'/*.png'))})+';',s,flags=re.M)
     open('index.html','w').write(s)
 else:
     snap=json.dumps(json.load(open(sys.argv[2])),separators=(',',':')).replace('<','\\u003c')

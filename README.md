@@ -1,6 +1,6 @@
 # BBL live scores app
 
-An unofficial Big Bash League fan app: live scores with animated sixes, fours and wickets, the bat flip, venue weather, scorecards, fixtures and results, team news, the ladder with squads, and the leading run-scorers and wicket-takers.
+An unofficial fan app for the BBL and WBBL. Pick a league on the opening page, then get live scores with animated sixes, fours and wickets, the bat flip, venue weather, scorecards, fixtures and results, team news, the ladder with squads, and the leading run-scorers and wicket-takers.
 
 It is one static page, `index.html`, with no build step and no keys.
 
@@ -20,6 +20,7 @@ On an iPhone, open that address in Safari, tap Share, then "Add to Home Screen".
 
 - `index.html`: the whole app, with the team logos embedded
 - `manifest.webmanifest`, `icon.png`: home screen name and icon
+- `wbbl-logo.png` (optional): add this file to replace the drawn WBBL badge
 - `build.py`: re-embeds logos, or makes a preview page from a saved copy of the data
 
 ## Data
