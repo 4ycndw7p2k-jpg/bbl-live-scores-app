@@ -20,7 +20,6 @@ On an iPhone, open that address in Safari, tap Share, then "Add to Home Screen".
 
 - `index.html`: the whole app, with the team logos embedded
 - `manifest.webmanifest`, `icon.png`: home screen name and icon
-- `wbbl-logo.png` (optional): add this file to replace the drawn WBBL badge
 - `build.py`: re-embeds logos, or makes a preview page from a saved copy of the data
 
 ## Data

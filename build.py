@@ -2,7 +2,7 @@
 import base64,glob,json,os,re,sys
 s=open('index.html').read()
 if sys.argv[1]=='logos':
-    s=re.sub(r'^const LOGOS=.*$',lambda m:'const LOGOS='+json.dumps({os.path.basename(f)[:-4]:'data:image/png;base64,'+base64.b64encode(open(f,'rb').read()).decode() for f in sorted(glob.glob(sys.argv[2]+'/*.png'))})+';',s,flags=re.M)
+    s=re.sub(r'^const LOGOS=.*$',lambda m:'const LOGOS='+json.dumps({os.path.splitext(os.path.basename(f))[0]:f'data:image/{f[-4:].strip(".")};base64,'+base64.b64encode(open(f,'rb').read()).decode() for f in sorted(glob.glob(sys.argv[2]+'/*.*'))})+';',s,flags=re.M)
     open('index.html','w').write(s)
 else:
     snap=json.dumps(json.load(open(sys.argv[2])),separators=(',',':')).replace('<','\\u003c')
