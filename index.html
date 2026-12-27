@@ -467,6 +467,15 @@ function route(){const[k,t]=location.hash.slice(1).split('-'),was=home;home=!Obj
  $('#home').hidden=!home;for(const q of['#bar','main','#foot','nav'])$(q).hidden=home;if($('#sheet').open)$('#sheet').close();
  document.title=home?'BBL':LEAGUES[k].short;if(home){$('#msg').hidden=true;clearTimeout(timer);homeStatus();scrollTo(0,0);return}
  if(!LG)enter(k);S.tab=['fixtures','news','ladder','cap'].includes(t)?t:'scores';render();scrollTo(0,0);if(was&&!SNAP)tick()}
-addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!SNAP)home?homeStatus():tick()});addEventListener('online',()=>SNAP||tick());
-route();
+/* ---------- app updates ---------- */
+let checked=0;
+async function checkUpdate(){ // hosts let phones keep an old copy for a while, so ask for the page's date directly and reload if it isn't the version last fetched
+ if(SNAP||!/^http/.test(location.protocol)||Date.now()-checked<6e4)return;checked=Date.now();
+ try{const page=location.pathname+location.search,at=(await fetch(page,{method:'HEAD',cache:'no-store'})).headers.get('last-modified');
+  if(!at||localStorage.bblVersion===at||playing||$('#sheet').open)return;
+  if(!(await fetch(page,{cache:'reload'})).ok)return; // replaces the saved copy
+  localStorage.bblVersion=at;location.reload() // once per version, so it can never loop
+ }catch{}}
+addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!SNAP){checkUpdate();home?homeStatus():tick()}});addEventListener('online',()=>SNAP||tick());
+route();checkUpdate();
 </script></body></html>
